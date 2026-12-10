@@ -19,7 +19,8 @@ Sign-in is mocked: pick a demo user on the login page. There are no passwords.
 2. Click **Share**, add `bob@ajaia.test` as **Viewer**.
 3. Click **Switch user** and sign in as **Bob**. The doc is under **Shared with me** with a *View only* badge. Open it: it's read-only.
 4. Still as Bob, open "Welcome to Ajaia Docs". He's an **Editor** there, so he can edit but has no Share or Delete button.
-5. Click **Upload file** and choose a `.docx`, `.md` or `.txt` file. It becomes a new document you own.
+5. Back on the dashboard, click **Upload file** and choose a `.docx`, `.md` or `.txt` file. It becomes a new document you own.
+6. In any document you can edit, click where you want the content, then click **Import file** in the toolbar. The file's content is inserted at that point. Ctrl+Z undoes it.
 
 > The database is on Neon's free tier and sleeps when idle, so the first page load after a pause can take a few seconds.
 
@@ -27,7 +28,7 @@ Sign-in is mocked: pick a demo user on the login page. There are no passwords.
 
 - **Documents:** create, rename (inline title), edit, delete (owner only), with autosave and a visible save status
 - **Rich text:** headings (H1–H3), bold, italic, underline, bulleted and numbered lists, undo/redo, keyboard shortcuts
-- **File upload:** `.docx` (up to 4 MB), or `.txt`, `.md` and `.markdown` (up to 1 MB). Each upload becomes a new editable document. Headings, bold, italic, underline and lists are kept from both Word and Markdown. **Small images in Word files** (PNG, JPEG, GIF or WebP, up to 300 KB each) are embedded. Larger or other images are skipped, and a notice says how many. Tables are flattened to text, and remote images in Markdown are dropped. Legacy `.doc`, `.pdf` and other formats are rejected with a clear message.
+- **File upload, two ways:** **Upload file** on the dashboard creates a new document, and **Import file** in the editor toolbar inserts a file's content at the cursor of the open document (owners and editors only). Accepted: `.docx` (up to 4 MB), or `.txt`, `.md` and `.markdown` (up to 1 MB). Each upload becomes a new editable document. Headings, bold, italic, underline and lists are kept from both Word and Markdown. **Small images in Word files** (PNG, JPEG, GIF or WebP, up to 300 KB each) are embedded. Larger or other images are skipped, and a notice says how many. Tables are flattened to text, and remote images in Markdown are dropped. Legacy `.doc`, `.pdf` and other formats are rejected with a clear message.
 - **Sharing:** the owner grants access by email as **Editor** (can edit) or **Viewer** (read-only), and can change a role or remove access. The dashboard separates **Owned by me** from **Shared with me**.
 - **Persistence:** Postgres. Documents are stored as Tiptap JSON, so formatting survives a reload exactly.
 - **Access control:** checked on the server for every page and API call. Users without access get a 404, so they can't tell whether a document exists.
@@ -79,6 +80,7 @@ src/app/             pages (dashboard, login, docs/[id]) and API routes
 src/app/api/documents/
   [id]/route.ts            PATCH (save/rename), DELETE
   [id]/shares/...          POST (grant or change role), DELETE (remove)
+  [id]/import/route.ts     POST (convert a file for insertion into this document)
   import/route.ts          POST (file upload → new document)
 src/components/      editor, autosave hook, share dialog, upload button
 src/lib/             access rules, auth, validation, import, db

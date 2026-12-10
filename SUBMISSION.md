@@ -39,7 +39,7 @@ No screenshots are included, because setup needs no extra steps beyond the READM
 
 - Create, rename, edit, autosave, reopen and delete (owner only) documents
 - Rich text: H1–H3, bold, italic, underline, bulleted and numbered lists, undo/redo
-- Upload a `.docx` (max 4 MB), `.md` or `.txt` (max 1 MB) file to create a new editable document. Small images in Word files (up to 300 KB each) are kept.
+- Upload a `.docx` (max 4 MB), `.md` or `.txt` (max 1 MB) file to create a new editable document, **or import one into an existing document at the cursor** (toolbar **Import file**, undoable). Small images in Word files (up to 300 KB each) are kept.
 - Share by email as **Editor** or **Viewer**; change a role or remove access; **Owned by me** and **Shared with me** sections
 - Viewers get a read-only editor; every permission is enforced on the server
 - Persistence in Postgres, with formatting preserved exactly
@@ -49,13 +49,13 @@ No screenshots are included, because setup needs no extra steps beyond the READM
 
 - **No real-time co-editing.** Simultaneous edits are last-write-wins.
 - **Mocked authentication.** Not secure, but enough to demonstrate sharing.
-- **Upload limits:** tables are flattened, images over 300 KB are skipped (with a notice), legacy `.doc` and PDF aren't supported, and uploads always create a new document (no importing into an existing one).
+- **Upload limits:** tables are flattened, images over 300 KB are skipped (with a notice), and legacy `.doc` and PDF aren't supported.
 - **Testing:** the API routes were checked with scripted manual calls, not automated tests. There are no end-to-end tests.
 
 ## What I'd build next with 2–4 more hours
 
 1. A Playwright end-to-end test of the share flow
 2. Conflict detection on save (409 on stale `updatedAt`) so concurrent edits aren't silently lost
-3. Import a file into an existing document at the cursor, and Markdown/PDF export
+3. Markdown/PDF export
 4. Real auth (Auth.js magic links)
 5. Move images to object storage (Vercel Blob) to remove the size limits

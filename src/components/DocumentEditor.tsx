@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from "@tiptap/react";
 import { editorExtensions } from "@/lib/editorExtensions";
 import { useAutosave, type SaveStatus } from "./useAutosave";
 import type { DocRole } from "@/lib/access";
-import { TITLE_MAX } from "@/lib/validation";
+import { CONTENT_MAX_BYTES, TITLE_MAX } from "@/lib/validation";
+import { IMPORT_EXTENSIONS, validateImportFile } from "@/lib/importRules";
+
+type Notice = { kind: "info" | "error"; text: string };
 
 interface Props {
   docId: string;
@@ -20,7 +23,9 @@ interface Props {
 }
 
 export function DocumentEditor({ docId, initialTitle, initialContent, role, ownerName, shareSlot, importNotice }: Props) {
-  const [notice, setNotice] = useState(importNotice);
+  const [notice, setNotice] = useState<Notice | undefined>(importNotice ? { kind: "info", text: importNotice } : undefined);
+  // Has the user placed a cursor yet? If not, imports go at the end of the document.
+  const hasFocused = useRef(false);
   const canEdit = role === "OWNER" || role === "EDITOR";
   const { status, error, queue, flush } = useAutosave(docId);
   const [title, setTitle] = useState(initialTitle);
@@ -36,6 +41,9 @@ export function DocumentEditor({ docId, initialTitle, initialContent, role, owne
       attributes: { class: "doc-content", "aria-label": "Document content" },
     },
     onUpdate: ({ editor }) => queue({ content: editor.getJSON() }),
+    onFocus: () => {
+      hasFocused.current = true;
+    },
   });
 
   function onTitleChange(value: string) {
@@ -94,16 +102,23 @@ export function DocumentEditor({ docId, initialTitle, initialContent, role, owne
       </div>
 
       {notice && (
-        <div role="status" className="mb-3 flex items-start justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          <span>{notice}</span>
-          <button onClick={() => setNotice(undefined)} aria-label="Dismiss" className="text-amber-700 hover:text-amber-900">
+        <div
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`mb-3 flex items-start justify-between gap-3 rounded-md border px-4 py-2 text-sm ${
+            notice.kind === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-900"
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button onClick={() => setNotice(undefined)} aria-label="Dismiss" className="opacity-70 hover:opacity-100">
             ✕
           </button>
         </div>
       )}
 
       <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
-        {canEdit && editor && <Toolbar editor={editor} />}
+        {canEdit && editor && (
+          <Toolbar editor={editor} docId={docId} onNotice={setNotice} atCursor={() => hasFocused.current} />
+        )}
         <div className="px-8 py-6 sm:px-12">
           {editor ? <EditorContent editor={editor} /> : <div className="h-64 animate-pulse rounded bg-slate-100" />}
         </div>
@@ -155,7 +170,14 @@ function DeleteButton({ docId }: { docId: string }) {
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+interface ToolbarProps {
+  editor: Editor;
+  docId: string;
+  onNotice: (n: Notice | undefined) => void;
+  atCursor: () => boolean;
+}
+
+function Toolbar({ editor, docId, onNotice, atCursor }: ToolbarProps) {
   // Re-render the toolbar only when the active formatting changes.
   const s = useEditorState({
     editor,
@@ -216,7 +238,73 @@ function Toolbar({ editor }: { editor: Editor }) {
       <Btn label="Numbered list" active={s.ordered} onClick={() => chain().toggleOrderedList().run()}>
         1. List
       </Btn>
+      <Sep />
+      <ImportIntoDoc editor={editor} docId={docId} onNotice={onNotice} atCursor={atCursor} />
     </div>
+  );
+}
+
+/** Inserts a .docx/.md/.txt file's content at the cursor (or at the end if none). */
+function ImportIntoDoc({ editor, docId, onNotice, atCursor }: ToolbarProps) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    onNotice(undefined);
+    const check = validateImportFile(file);
+    if (!check.ok) return onNotice({ kind: "error", text: check.error });
+
+    setBusy(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch(`/api/documents/${docId}/import`, { method: "POST", body });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) return onNotice({ kind: "error", text: data?.error ?? `Import failed (${res.status}).` });
+
+      // Check the combined size first, so an import never leads to a failed save.
+      const combined = JSON.stringify(editor.getJSON()).length + JSON.stringify(data.content).length;
+      if (combined > CONTENT_MAX_BYTES) {
+        return onNotice({ kind: "error", text: "This file would make the document too large to save (2.5 MB limit)." });
+      }
+
+      // One transaction: autosave picks it up, and Ctrl+Z undoes the whole import.
+      const chain = atCursor() ? editor.chain().focus() : editor.chain().focus("end");
+      chain.insertContent(data.content).run();
+
+      const skipped: number = data.skippedImages ?? 0;
+      onNotice({
+        kind: "info",
+        text:
+          `Imported ${file.name}.` +
+          (skipped > 0 ? ` ${skipped} image${skipped === 1 ? " was" : "s were"} not imported (PNG, JPEG, GIF or WebP up to 300 KB only).` : ""),
+      });
+    } catch {
+      onNotice({ kind: "error", text: "Import failed. Check your connection and try again." });
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        className="hidden"
+        accept={[...IMPORT_EXTENSIONS, "text/plain", "text/markdown", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].join(",")}
+        onChange={(e) => onFile(e.target.files?.[0])}
+      />
+      <Btn
+        label="Import a .docx, .md or .txt file at the cursor"
+        disabled={busy}
+        onClick={() => input.current?.click()}
+      >
+        {busy ? "Importing…" : "⤓ Import file"}
+      </Btn>
+    </>
   );
 }
 
