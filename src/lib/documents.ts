@@ -42,3 +42,14 @@ export async function listDocumentsForUser(userId: string) {
   ]);
   return { owned, shared };
 }
+
+/** Share list as returned to the client (share dialog). */
+export async function listShares(docId: string) {
+  const shares = await db.documentShare.findMany({
+    where: { documentId: docId },
+    include: { user: { select: { id: true, name: true, email: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  return shares.map((s) => ({ userId: s.userId, name: s.user.name, email: s.user.email, role: s.role }));
+}
+export type ShareEntry = Awaited<ReturnType<typeof listShares>>[number];
