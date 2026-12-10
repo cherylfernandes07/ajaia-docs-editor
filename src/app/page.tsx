@@ -4,6 +4,7 @@ import { listDocumentsForUser } from "@/lib/documents";
 import { createDocument } from "@/app/actions";
 import { Header } from "@/components/Header";
 import { LocalTime } from "@/components/LocalTime";
+import { UploadButton } from "@/components/UploadButton";
 
 export default async function Dashboard() {
   const user = await requireUser();
@@ -13,16 +14,15 @@ export default async function Dashboard() {
     <>
       <Header user={user} />
       <main className="mx-auto w-full max-w-5xl px-4 py-8">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold">Documents</h1>
-          <div className="flex gap-2">
-            <button
-              disabled
-              title="Coming soon"
-              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-400"
-            >
-              Upload file
-            </button>
+        <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold">Documents</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Create a document, or upload a <b>.txt</b> or <b>.md</b> file (up to 1 MB) to turn it into one.
+            </p>
+          </div>
+          <div className="flex items-start gap-2">
+            <UploadButton />
             <form action={createDocument}>
               <button className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
                 + New document

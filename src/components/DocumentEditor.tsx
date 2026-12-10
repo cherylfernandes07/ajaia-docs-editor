@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
+import { editorExtensions } from "@/lib/editorExtensions";
 import { useAutosave, type SaveStatus } from "./useAutosave";
 import type { DocRole } from "@/lib/access";
 import { TITLE_MAX } from "@/lib/validation";
@@ -26,7 +26,7 @@ export function DocumentEditor({ docId, initialTitle, initialContent, role, owne
   const [titleError, setTitleError] = useState<string | null>(null);
 
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: false })],
+    extensions: editorExtensions,
     content: initialContent,
     editable: canEdit,
     immediatelyRender: false, // avoid SSR hydration mismatch
