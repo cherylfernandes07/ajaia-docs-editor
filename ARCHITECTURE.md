@@ -13,6 +13,7 @@ The brief rewards depth over breadth, so I picked **the core loop of a shared do
 | Layer | Choice | Why |
 |---|---|---|
 | App | Next.js 16 (App Router) + TypeScript | Frontend and API in one codebase with one deploy. Pages are server-rendered with the user's data, and Route Handlers form the API. |
+| Import | marked (Markdown), mammoth (.docx) | Both produce HTML, which goes through one shared conversion step (see below). |
 | Editor | Tiptap 3 (ProseMirror) | Edits flowing text like Google Docs. StarterKit covers every required format. Outputs structured JSON. |
 | Database | Postgres (Neon) via Prisma 6 | Relational data (users, documents, shares) with real constraints. Neon's free tier won't expire while reviewers test. |
 | Hosting | Vercel | Deploys on every push. No separate backend server is needed. |
@@ -53,8 +54,9 @@ Every page and API route loads the document together with the user's role throug
 ## Key decisions
 
 - **Store Tiptap JSON, not HTML.** It's structured, it validates cheaply (`type: "doc"`), and it reloads with exact formatting. HTML can be generated from it later for export.
-- **One schema for the editor and the importer.** [`editorExtensions.ts`](src/lib/editorExtensions.ts) is shared, and uploads are converted on the server with Tiptap's `generateJSON` using that same schema. An imported file can only contain what the editor can render, so raw `<script>` or `<img onerror>` in a Markdown file is dropped, not stored. Plain text is HTML-escaped, never interpreted.
+- **One schema for the editor and the importer.** [`editorExtensions.ts`](src/lib/editorExtensions.ts) is shared, and uploads are converted on the server with Tiptap's `generateJSON` using that same schema. An imported file can only contain what the editor can render, so raw `<script>` or `<img onerror>` in a Markdown file is dropped, not stored. Word files go through `mammoth`, which maps Word styles such as Heading 1 and list numbering to HTML, and then through the same step. Plain text is HTML-escaped, never interpreted.
 - **Autosave design.** Edits are debounced (800 ms) and merged into one pending update. Only one request is in flight at a time, and edits made during a save go right after it. Network or 5xx failures retry every 3 seconds without losing the newer edits. Validation or permission errors (4xx) show the server's message instead of retrying in a loop. The browser warns before you leave with unsaved changes.
+- **Images are embedded in the document (scoped to small images).** Images in a .docx are stored inline as base64 data URIs inside the document JSON. That needs no extra storage service, but autosave sends the whole document on every save, so I added guards: each image can be at most 300 KB, a document at most 2.5 MB (well under Vercel's 4.5 MB request limit), and only PNG, JPEG, GIF or WebP are accepted. Skipped images are counted, and the user sees a notice instead of losing them silently. The image parsing rule accepts only embedded images, never remote URLs (tracking pixels) or SVG. The scalable design is object storage (such as Vercel Blob) with URLs in the document. It's listed in next steps.
 - **Validation is done twice where it helps UX, and always on the server.** File type and size are checked in the browser for instant feedback, then again on the server, along with a strict UTF-8 decode that rejects binary files renamed to `.txt`.
 - **Cache Components is off.** Next.js 16 turned it on in the scaffold, but every page here is per-user and must render on each request. Adopting it would have added complexity for no benefit.
 - **Database cold starts.** Neon's free tier sleeps when idle. In testing, the first query after a pause hit Prisma's default 10-second pool timeout (error P2024), so [`db.ts`](src/lib/db.ts) raises the connect and pool timeouts to 30 seconds.
@@ -65,7 +67,7 @@ These were deliberate cuts to protect the core flows within the time limit:
 
 - **Real-time co-editing.** Concurrent edits are **last write wins**. If two people type in the same document at once, the later save overwrites the earlier one. The proper fix is CRDT sync (Yjs + Tiptap Collaboration over WebSockets), which needs a long-running server and is a project in itself.
 - **Real authentication.** See above.
-- **`.docx` import**, plus Markdown tables and images. The editor has no table or image nodes, so they're flattened or dropped.
+- **Tables, and large images in uploads.** Tables are flattened to text, and images over 300 KB are skipped (with a notice). Legacy `.doc` and PDF aren't supported. There's no way to insert an image directly in the editor; images only arrive through .docx import.
 - **Version history, comments, export.** These were optional stretch items.
 - **API and end-to-end tests.** The unit tests cover the risky logic. The API routes were checked by hand with scripted HTTP calls against the real database, which isn't automated.
 - **Stale access in an open tab.** If access is revoked while someone has the document open, they find out on their next save ("Document not found") rather than straight away.
@@ -74,5 +76,6 @@ These were deliberate cuts to protect the core flows within the time limit:
 
 1. **Playwright end-to-end test** of the share flow: Alice shares with Bob as viewer, then Bob can't edit (about 1 hour).
 2. **Conflict detection:** send `updatedAt` with each save and reject stale writes with 409, so a user is warned instead of overwriting someone else's edits silently (about 45 minutes). This is the cheapest step towards real collaboration.
-3. **`.docx` import** with `mammoth` (about 30 minutes) and **Markdown/PDF export** (about 30 minutes).
+3. **Import into an existing document**: insert an uploaded file's content at the cursor, reusing the same converter (about 30 minutes). Also **Markdown/PDF export** (about 30 minutes).
 4. **Real auth** with Auth.js and email magic links (about 1 hour).
+5. **Images in object storage** (Vercel Blob) instead of embedded data, which removes the size limits and makes autosave payloads small again (about 1 hour).

@@ -23,7 +23,7 @@ export function UploadButton() {
       const res = await fetch("/api/documents/import", { method: "POST", body });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error ?? `Upload failed (${res.status}).`);
-      router.push(`/docs/${data.id}`);
+      router.push(data.skippedImages > 0 ? `/docs/${data.id}?skippedImages=${data.skippedImages}` : `/docs/${data.id}`);
     } catch (e) {
       setError(e instanceof Error && e.name !== "TypeError" ? e.message : "Upload failed. Check your connection.");
       setBusy(false);
@@ -37,7 +37,7 @@ export function UploadButton() {
       <input
         ref={input}
         type="file"
-        accept={[...IMPORT_EXTENSIONS, "text/plain", "text/markdown"].join(",")}
+        accept={[...IMPORT_EXTENSIONS, "text/plain", "text/markdown", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].join(",")}
         className="hidden"
         onChange={(e) => onFile(e.target.files?.[0])}
       />
@@ -45,7 +45,7 @@ export function UploadButton() {
         type="button"
         onClick={() => input.current?.click()}
         disabled={busy}
-        title="Import a .txt or .md file (max 1 MB) as a new document"
+        title="Import a .txt or .md (max 1 MB) or .docx (max 4 MB) file as a new document"
         className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
       >
         {busy ? "Importing…" : "Upload file"}

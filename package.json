@@ -14,11 +14,13 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
+    "@tiptap/extension-image": "^3.35.2",
     "@tiptap/html": "^3.35.2",
     "@tiptap/pm": "^3.35.2",
     "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
     "happy-dom": "^21.0.4",
+    "mammoth": "^1.13.1",
     "marked": "^18.4.1",
     "next": "16.5.1",
     "react": "19.3.1",

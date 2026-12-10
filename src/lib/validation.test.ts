@@ -26,7 +26,7 @@ describe("validateContent", () => {
     }
   });
   it("rejects documents over the size limit", () => {
-    const huge = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x".repeat(1_100_000) }] }] };
+    const huge = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x".repeat(2_600_000) }] }] };
     expect(validateContent(huge)).toEqual({ ok: false, error: expect.stringMatching(/too large/) });
   });
 });

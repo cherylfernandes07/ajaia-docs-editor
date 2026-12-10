@@ -19,7 +19,7 @@ Sign-in is mocked: pick a demo user on the login page. There are no passwords.
 2. Click **Share**, add `bob@ajaia.test` as **Viewer**.
 3. Click **Switch user** and sign in as **Bob**. The doc is under **Shared with me** with a *View only* badge. Open it: it's read-only.
 4. Still as Bob, open "Welcome to Ajaia Docs". He's an **Editor** there, so he can edit but has no Share or Delete button.
-5. Click **Upload file** and choose a `.txt` or `.md` file. It becomes a new document you own.
+5. Click **Upload file** and choose a `.docx`, `.md` or `.txt` file. It becomes a new document you own.
 
 > The database is on Neon's free tier and sleeps when idle, so the first page load after a pause can take a few seconds.
 
@@ -27,7 +27,7 @@ Sign-in is mocked: pick a demo user on the login page. There are no passwords.
 
 - **Documents:** create, rename (inline title), edit, delete (owner only), with autosave and a visible save status
 - **Rich text:** headings (H1–H3), bold, italic, underline, bulleted and numbered lists, undo/redo, keyboard shortcuts
-- **File upload:** `.txt`, `.md` or `.markdown`, up to 1 MB. Each upload becomes a new editable document. Markdown headings, emphasis and lists are kept. Tables and images aren't supported and are flattened or dropped. `.docx` isn't supported.
+- **File upload:** `.docx` (up to 4 MB), or `.txt`, `.md` and `.markdown` (up to 1 MB). Each upload becomes a new editable document. Headings, bold, italic, underline and lists are kept from both Word and Markdown. **Small images in Word files** (PNG, JPEG, GIF or WebP, up to 300 KB each) are embedded. Larger or other images are skipped, and a notice says how many. Tables are flattened to text, and remote images in Markdown are dropped. Legacy `.doc`, `.pdf` and other formats are rejected with a clear message.
 - **Sharing:** the owner grants access by email as **Editor** (can edit) or **Viewer** (read-only), and can change a role or remove access. The dashboard separates **Owned by me** from **Shared with me**.
 - **Persistence:** Postgres. Documents are stored as Tiptap JSON, so formatting survives a reload exactly.
 - **Access control:** checked on the server for every page and API call. Users without access get a 404, so they can't tell whether a document exists.
@@ -59,11 +59,11 @@ npm run dev                      # http://localhost:3000
 
 ## Tests
 
-`npm test` runs 33 unit tests on the logic most likely to cause real harm if it broke:
+`npm test` runs 41 unit tests on the logic most likely to cause real harm if it broke:
 
 - `src/lib/access.test.ts`: the full permission matrix (owner, editor, viewer, stranger × read, edit, share, delete)
 - `src/lib/validation.test.ts`: title, document content and share input validation
-- `src/lib/import.test.ts`: upload rules, Markdown and text conversion, and stripping of unsupported HTML such as `<script>`
+- `src/lib/import.test.ts`: upload rules; Word, Markdown and text conversion (using a real `.docx` fixture); rejecting fake or binary files; embedding small images; and stripping unsafe content such as `<script>`, remote images and SVG
 
 The API routes were also checked by hand against a real database, for each role and for bad input (see [AI_WORKFLOW.md](AI_WORKFLOW.md)).
 

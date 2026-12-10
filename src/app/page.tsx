@@ -18,7 +18,7 @@ export default async function Dashboard() {
           <div>
             <h1 className="text-2xl font-semibold">Documents</h1>
             <p className="mt-1 text-sm text-slate-500">
-              Create a document, or upload a <b>.txt</b> or <b>.md</b> file (up to 1 MB) to turn it into one.
+              Create a document, or upload a <b>.txt</b>, <b>.md</b> or <b>.docx</b> file to turn it into one.
             </p>
           </div>
           <div className="flex items-start gap-2">

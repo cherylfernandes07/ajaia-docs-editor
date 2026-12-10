@@ -1,7 +1,9 @@
 // Input validation shared by API routes. Pure functions so they can be unit tested.
 
 export const TITLE_MAX = 200;
-export const CONTENT_MAX_BYTES = 1_000_000; // ~1 MB of editor JSON
+// Room for a few small embedded images, while each autosave stays well under
+// Vercel's 4.5 MB request limit (the whole document is sent on every save).
+export const CONTENT_MAX_BYTES = 2_500_000; // ~2.5 MB of editor JSON
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -23,7 +25,7 @@ export function validateContent(input: unknown): Result<{ type: "doc"; content: 
     return { ok: false, error: "Content is not a valid editor document." };
   }
   if (JSON.stringify(doc).length > CONTENT_MAX_BYTES) {
-    return { ok: false, error: "Document is too large to save (1 MB limit)." };
+    return { ok: false, error: "Document is too large to save (2.5 MB limit). Try removing some images." };
   }
   return { ok: true, value: doc as { type: "doc"; content: unknown[] } };
 }

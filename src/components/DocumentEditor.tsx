@@ -16,9 +16,11 @@ interface Props {
   role: DocRole;
   ownerName: string;
   shareSlot?: React.ReactNode;
+  importNotice?: string;
 }
 
-export function DocumentEditor({ docId, initialTitle, initialContent, role, ownerName, shareSlot }: Props) {
+export function DocumentEditor({ docId, initialTitle, initialContent, role, ownerName, shareSlot, importNotice }: Props) {
+  const [notice, setNotice] = useState(importNotice);
   const canEdit = role === "OWNER" || role === "EDITOR";
   const { status, error, queue, flush } = useAutosave(docId);
   const [title, setTitle] = useState(initialTitle);
@@ -90,6 +92,15 @@ export function DocumentEditor({ docId, initialTitle, initialContent, role, owne
           {role === "OWNER" && <DeleteButton docId={docId} />}
         </div>
       </div>
+
+      {notice && (
+        <div role="status" className="mb-3 flex items-start justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <span>{notice}</span>
+          <button onClick={() => setNotice(undefined)} aria-label="Dismiss" className="text-amber-700 hover:text-amber-900">
+            ✕
+          </button>
+        </div>
+      )}
 
       <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
         {canEdit && editor && <Toolbar editor={editor} />}

@@ -7,12 +7,19 @@ import { ShareDialog } from "@/components/ShareDialog";
 import { Header } from "@/components/Header";
 import { DocumentEditor } from "@/components/DocumentEditor";
 
-export default async function DocPage({ params }: PageProps<"/docs/[id]">) {
+export default async function DocPage({ params, searchParams }: PageProps<"/docs/[id]">) {
   const user = await requireUser();
   const { id } = await params;
   const result = await getDocumentForUser(id, user.id);
   if (!result) notFound();
   const { doc, role } = result;
+
+  // Set by the upload flow when some images in a .docx couldn't be imported.
+  const skipped = Number((await searchParams).skippedImages) || 0;
+  const importNotice =
+    skipped > 0
+      ? `${skipped} image${skipped === 1 ? " was" : "s were"} not imported. Only PNG, JPEG, GIF or WebP images up to 300 KB are supported.`
+      : undefined;
 
   // Owners get the share dialog; other users' emails are offered as suggestions.
   let shareSlot: React.ReactNode = null;
@@ -39,6 +46,7 @@ export default async function DocPage({ params }: PageProps<"/docs/[id]">) {
         role={role}
         ownerName={doc.owner.name}
         shareSlot={shareSlot}
+        importNotice={importNotice}
       />
     </>
   );
