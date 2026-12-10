@@ -14,24 +14,36 @@ I worked in small steps (scaffold, login and dashboard, editor, sharing, upload,
 - **Verification work I wouldn't have scripted myself under time pressure:** curl checks of every API route for each role and for bad input, run against the real database.
 - **Debugging:** reading Next.js 16's bundled docs to fix a build error, and finding a database timeout in the dev server logs.
 
-## What I changed or rejected
+## What AI-generated output I changed or rejected
 
-| AI suggestion | What I did |
-|---|---|
-| Railway Postgres (browser plan) | **Rejected.** I chose Vercel + Neon instead: Railway only has trial credit, which could expire while reviewers are testing, and I didn't need a separate backend. |
-| Editor.js (I asked about it) | **Rejected** in favour of Tiptap. Block-based editing doesn't feel like a document, and uploads would have needed a custom converter. |
-| Vercel's suggestion of Prisma Postgres | **Declined.** It would have changed the environment variable names the schema relied on. |
-| Install `@tiptap/extension-underline` (plan) | **Removed** after checking the installed package: Tiptap v3 StarterKit already includes Underline. |
-| Latest Prisma from npm | **Pinned to Prisma 6.** npm's `latest` tag pointed at an 8.0 release candidate. |
-| `export const dynamic = "force-dynamic"` | **Broke the Vercel build.** Next.js 16 had turned on Cache Components. We read the bundled docs and turned it off instead, because every page is per-user. |
-| First version of the autosave hook | **Rewritten** after review: it read stale React state when deciding whether to retry. The linter then caught a self-referencing callback, which we fixed with a ref. |
-| A `generateMetadata` function on the document page | **Removed:** it was incorrect and not needed. |
-| First upload button | **Fixed:** it saved error messages but never displayed them, and had an unused stub. |
-| A quick .docx test file made with macOS `textutil` | **Not trusted as a test.** It stores headings as bold text and lists as typed bullets, unlike real Word files. I built a fixture with real Word heading and list styles instead, and found that mammoth needs an explicit mapping to keep underline. |
-| Images in .docx: Claude recommended only showing a "not imported" notice, and warned that embedding images bloats autosave | **I chose to embed small images anyway**, scoped down. We added a 300 KB per-image limit, a 2.5 MB document limit, a notice for skipped images, and an image rule that blocks remote URLs and SVG. Object storage is the documented next step. |
-| Prisma's default connection settings | **Changed** after the dev server logs showed timeouts (P2024) when Neon woke from sleep. The timeouts are now 30 seconds. |
+### AI recommendations I rejected or overrode
 
-I also made the product decisions myself: viewer/editor roles instead of plain access, the name "Ajaia Docs", what to cut, and a rule that every step is discussed before it's implemented.
+| What the AI recommended | Why I didn't take it as is | What I did instead |
+|---|---|---|
+| **Host the database on Railway Postgres** (the plan from Claude in the browser) | Railway only offers trial credit, so the live URL could break while reviewers are testing. Next.js API routes already gave me a backend, so a separate server wasn't needed. | Used **Neon Postgres via Vercel**, which has a permanent free tier. |
+| **Install `@tiptap/extension-underline`** (same plan) | I checked the installed packages: Tiptap v3's StarterKit already includes Underline, so the extra package was redundant. | Removed the dependency. |
+| **Don't embed images from .docx files; just show a "not imported" notice** (Claude Code) | I wanted Word files with a logo or screenshot to import properly. | **Overrode it, with a narrower version:** small images are embedded, with a 300 KB per-image limit, a 2.5 MB document limit, a notice for skipped images, and a rule that blocks remote URLs and SVG. The AI's concern about autosave payload size is why those limits exist. |
+
+### AI-generated code that was wrong, and how it was caught
+
+| What the AI wrote | What was wrong | How it was caught | Fix |
+|---|---|---|---|
+| `export const dynamic = "force-dynamic"` on the first page | Not allowed in Next.js 16 when Cache Components is on, which the scaffold had done. | **The Vercel build failed.** | Read the Next.js docs bundled with the package and turned Cache Components off, because every page is per-user. |
+| The first autosave hook (`useAutosave.ts`) | When deciding whether to retry a failed save, it read a stale value from React state, so retries could misbehave. | **Claude reviewing its own output before commit.** | Rewrote the retry logic around a local result value. |
+| The rewritten autosave hook | The save function called itself, which React's rules don't allow. | **ESLint** (`react-hooks/immutability`). | Called it through a ref instead. |
+| A `generateMetadata` function on the document page | It returned the route parameters as page metadata, which was meaningless. | **Claude reviewing its own output before commit.** | Deleted it. |
+| The first upload button | It stored error messages but never showed them, so a failed upload looked like nothing happened. It also left behind an empty, unused component. | **Claude reviewing its own output before commit.** | Displayed the error under the button and removed the stub. |
+| The database client (`db.ts`), using Prisma's defaults | The first query after Neon's free tier woke from sleep timed out after 10 seconds (Prisma error P2024), so the login page crashed. | **The dev server logs**, while the app was being clicked through. | Raised the connection and pool timeouts to 30 seconds. |
+| A .docx test file the AI generated with macOS `textutil` | Not a realistic test: it stored headings as bold text and lists as typed "•" characters, unlike real Word files. | **Inspecting the converted output.** | Built a fixture with real Word heading and list styles. That revealed the converter drops underline unless it's configured to keep it, which I fixed. |
+
+### Decisions that were mine, not the AI's
+
+- **Adding .docx support.** The first build only took .txt and .md. When I tested with a Word file and it was rejected, I asked for .docx because it's the first example in the brief.
+- **Importing into an existing document.** I checked the build against the brief's list of upload examples and asked for this second flow to be added.
+- **Embedding images** (see above), after noticing my Word file's image disappeared on import.
+- **Questioning Editor.js** before committing to an editor, which led to an explicit comparison with Tiptap.
+- **Viewer/editor roles** instead of plain "has access".
+- **A working rule:** every step is discussed before any code is written, then reviewed and committed on its own.
 
 ## How I verified correctness, UX and reliability
 
