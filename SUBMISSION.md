@@ -6,7 +6,7 @@
 
 - **Live app:** https://ajaia-docs-pearl-eight.vercel.app
 - **Source code:** https://github.com/cherylfernandes07/ajaia-docs-editor (also in this folder)
-- **Walkthrough video:** see `VIDEO_URL.txt`
+- **Walkthrough video:** https://youtu.be/EkK7yKwbSwc (also in `VIDEO_URL.txt`)
 
 ## Test accounts
 
